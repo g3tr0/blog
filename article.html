@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <title>g3tr0 — redirecting…</title>
+    <script>
+        // Legacy entry point. Old links were article.html?file=<slug>.md
+        // Articles now live at clean URLs (/<slug>), so redirect there.
+        (function () {
+            const p = new URLSearchParams(location.search);
+            let slug = (p.get('file') || p.get('slug') || '').replace(/\.md$/, '');
+            slug = slug.replace(/[^a-z0-9\-_]/gi, '');
+            // Relative redirect: from /article.html -> /<slug>, from /page/article.html -> /page/<slug>.
+            location.replace(slug ? slug : './');
+        })();
+    </script>
+</head>
+<body></body>
+</html>

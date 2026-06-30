@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>g3tr0</title>
+    <meta name="description" content="Pentest · Bug Bounty write-ups by Gustavo Ribeiro.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="nav-logo">&lt;<span>g3tr0</span>/&gt;</a>
+        <div class="nav-right">
+            <a href="https://www.linkedin.com/in/gustavo-ribeiro-9b2899267/" target="_blank" data-i18n-aria="linkedin"><i class="fab fa-linkedin-in"></i></a>
+            <a href="https://x.com/uhGusta" target="_blank" data-i18n-aria="twitter"><i class="fab fa-x-twitter"></i></a>
+            <button class="lang-toggle" onclick="toggleLang()" data-i18n-aria="lang_toggle">
+                <span class="lang-label">EN</span>
+            </button>
+            <button class="theme-toggle" onclick="toggleTheme()" data-i18n-aria="theme_toggle">
+                <i class="fas fa-moon" id="theme-icon"></i>
+            </button>
+        </div>
+    </nav>
+
+    <main class="article-page">
+        <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> <span data-i18n="back">Back</span></a>
+
+        <div id="loading" class="loading">
+            <i class="fas fa-spinner fa-spin"></i> <span data-i18n="loading_article">Loading...</span>
+        </div>
+
+        <!-- Article view -->
+        <div id="view-article" style="display:none;">
+            <div class="article-header-box">
+                <div class="article-header-top">
+                    <span id="article-tag">WEB</span>
+                    <span id="article-date"></span>
+                </div>
+                <div class="article-header-body">
+                    <h1 class="article-title" id="article-title"></h1>
+                    <div class="article-meta">
+                        <span><i class="fas fa-clock"></i> <span id="read-time"></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="article-layout">
+                <div class="article-content-box">
+                    <div class="article-content" id="article-content"></div>
+                </div>
+
+                <aside class="toc" id="toc">
+                    <div class="toc-title" data-i18n="toc_title">Contents</div>
+                    <nav>
+                        <ul class="toc-list" id="toc-list"></ul>
+                    </nav>
+                </aside>
+            </div>
+        </div>
+
+        <!-- Archive view -->
+        <div id="view-archive" style="display:none;">
+            <div class="page-header">
+                <h1 data-i18n="page_all_articles_title">All articles</h1>
+                <p data-i18n="page_all_articles_subtitle">Full archive</p>
+            </div>
+            <div class="archive-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="archiveSearch" data-i18n-ph="search_placeholder" placeholder="Search articles…" autocomplete="off">
+            </div>
+            <div class="articles-grid" id="archiveGrid"></div>
+        </div>
+
+        <!-- Not found view -->
+        <div id="view-notfound" style="display:none;">
+            <div class="error">
+                <strong data-i18n="not_found_title">Page not found</strong><br>
+                <span data-i18n="not_found_text">This page does not exist or has been moved.</span>
+                <a href="/" data-i18n="home">Home</a>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <span>&copy; 2026 g3tr0</span>
+        <div class="footer-links">
+            <a href="https://www.linkedin.com/in/gustavo-ribeiro-9b2899267/" target="_blank" data-i18n-aria="linkedin"><i class="fab fa-linkedin-in"></i></a>
+            <a href="https://x.com/uhGusta" target="_blank" data-i18n-aria="twitter"><i class="fab fa-x-twitter"></i></a>
+        </div>
+    </footer>
+
+    <script>
+        // ---- tiny path router (served by GitHub Pages as the 404 fallback) ----
+        // "/articles" -> archive, "/<slug>" -> article, anything else -> not found.
+        function currentPath() {
+            let p = decodeURIComponent(location.pathname || '/');
+            // Drop the mount prefix ("/" or "/page/") so we're left with the slug.
+            if (BASE_PATH !== '/' && p.startsWith(BASE_PATH)) p = p.slice(BASE_PATH.length);
+            return p.replace(/^\/+|\/+$/g, '');   // trim leading/trailing slashes
+        }
+
+        const VIEWS = ['article', 'archive', 'notfound'];
+        function show(view) {
+            document.getElementById('loading').style.display = 'none';
+            VIEWS.forEach(v => {
+                document.getElementById('view-' + v).style.display = v === view ? 'block' : 'none';
+            });
+            const backBtn = document.querySelector('.back-btn');
+            // Hide the floating "back" affordance on the archive listing.
+            backBtn.style.display = view === 'article' ? '' : 'none';
+        }
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            VIEWS.forEach(v => document.getElementById('view-' + v).style.display = 'none');
+        }
+
+        let ARCHIVE_LIST = [];
+
+        function renderArchive(q) {
+            const lang = getLang();
+            const grid = document.getElementById('archiveGrid');
+            const ql = (q || '').trim().toLowerCase();
+            const filtered = ql
+                ? ARCHIVE_LIST.filter(a =>
+                    (articleTitle(a, lang) + ' ' + (a.tag || '')).toLowerCase().includes(ql))
+                : ARCHIVE_LIST;
+            grid.innerHTML = filtered.length
+                ? filtered.map(a => buildCard(a)).join('')
+                : `<div class="empty-state">${t('empty_articles')}</div>`;
+        }
+
+        async function showArchive() {
+            try {
+                ARCHIVE_LIST = await loadIndex();
+            } catch (e) {
+                ARCHIVE_LIST = [];
+            }
+            renderArchive(document.getElementById('archiveSearch').value);
+            show('archive');
+            document.title = `g3tr0 — ${t('page_all_articles_title')}`;
+        }
+
+        async function showArticle(slug) {
+            const sanitized = slug.replace(/[^a-z0-9\-_]/gi, '');
+            if (!sanitized || sanitized !== slug) { show('notfound'); return; }
+
+            let list;
+            try { list = await loadIndex(); } catch (e) { show('notfound'); return; }
+            const meta = list.find(a => a.slug === sanitized);
+            if (!meta) { show('notfound'); return; }
+
+            const text = await fetchArticleText(sanitized);
+            if (!text) { show('notfound'); return; }
+
+            const lang = getLang();
+            const { fm, body } = parseFrontmatter(text);
+            const title = articleTitle(meta, lang) || fm.title || sanitized;
+            const words = text.split(/\s+/).length;
+            const fallbackRT = `${Math.ceil(words / 200)} ${t('read_time_fallback')}`;
+
+            document.getElementById('article-title').textContent = title;
+            document.getElementById('article-date').textContent = formatDate(meta.date, lang) || fm.date || '';
+            document.getElementById('article-tag').textContent = meta.tag || fm.tag || 'WEB';
+            document.getElementById('read-time').textContent = articleReadTime(meta, lang) || fm.readTime || fallbackRT;
+
+            renderMarkdown(body, document.getElementById('article-content'));
+            document.title = `g3tr0 — ${title}`;
+            show('article');
+            buildTOC();
+        }
+
+        let CURRENT = { view: null, slug: null };
+
+        async function route() {
+            showLoading();
+            const p = currentPath();
+            if (p === '') { location.replace(BASE_PATH); return; }  // home lives in index.html
+            if (p === 'articles' || p === 'blog') {
+                CURRENT = { view: 'archive', slug: null };
+                await showArchive();
+            } else {
+                CURRENT = { view: 'article', slug: p };
+                await showArticle(p);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initThemeAndLang();
+            // Point every "home" link at the detected mount point (/ or /page/).
+            document.querySelectorAll('a[href="/"]').forEach(a => a.setAttribute('href', BASE_PATH));
+            // localized search placeholder
+            document.querySelectorAll('[data-i18n-ph]').forEach(el =>
+                el.setAttribute('placeholder', t(el.dataset.i18nPh)));
+            document.getElementById('archiveSearch')
+                .addEventListener('input', e => renderArchive(e.target.value));
+            route();
+
+            // keep the floating back button clear of the navbar (mirrors article page)
+            const backBtn = document.querySelector('.back-btn');
+            const navbar = document.querySelector('.navbar');
+            let ticking = false;
+            window.addEventListener('scroll', () => {
+                if (ticking) return;
+                ticking = true;
+                requestAnimationFrame(() => {
+                    const navBottom = navbar.getBoundingClientRect().bottom;
+                    backBtn.style.top = navBottom > 0 ? '5.5rem' : '1.5rem';
+                    ticking = false;
+                });
+            }, { passive: true });
+        });
+
+        document.addEventListener('langchange', () => {
+            document.querySelectorAll('[data-i18n-ph]').forEach(el =>
+                el.setAttribute('placeholder', t(el.dataset.i18nPh)));
+            if (CURRENT.view === 'archive') renderArchive(document.getElementById('archiveSearch').value);
+            else if (CURRENT.view === 'article' && CURRENT.slug) { showLoading(); showArticle(CURRENT.slug); }
+        });
+    </script>
+</body>
+</html>
