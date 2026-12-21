@@ -5,13 +5,16 @@
       "date": "2026-06-30",
       "tag": "CTF Intigriti",
       "title": {
-        "en": "Intigriti CTF — LeakyJar",
+        "en": "Intigriti CTF LeakyJar",
         "pt": "CTF Intigriti LeakyJar"
       },
       "readTime": {
         "en": "4 min",
         "pt": "4 min"
-      }
+      },
+      "cover": "leakyjar.png",
+      "shortTitle": "LeakyJar",
+      "palette": "coral"
     }
   ]
 }

@@ -1,5 +1,5 @@
 ---
-title: "Intigriti CTF — LeakyJar"
+title: "Intigriti CTF LeakyJar"
 date: "June 30, 2026"
 readTime: "4 min"
 tag: "CTF Intigriti"
@@ -14,7 +14,7 @@ Earlier that day, my friend **MDR** told me there was a new CTF on Intigriti. We
 
 ## The site
 
-We're greeted by the **Leaky Jar** site, which describes itself as a place *"where bakers share their best cookie recipes — and argue about them in the reviews."* — basically a community where bakers share cookie recipes and argue about them in the reviews.
+We're greeted by the **Leaky Jar** site, which describes itself as a place *"where bakers share their best cookie recipes, and argue about them in the reviews."*, basically a community where bakers share cookie recipes and argue about them in the reviews.
 
 The site has plenty of options and a registration panel. Like any good user, I signed up.
 
@@ -22,7 +22,7 @@ The site has plenty of options and a registration panel. Like any good user, I s
 
 ## Understanding the application
 
-The site has several pages, so I started by visiting and digging into each one to understand how it works. I soon noticed some researchers testing **XSS** payloads. At first I thought that might be the way in, but none of the spots I tested produced output with weak sanitization — so I ruled that hypothesis out.
+The site has several pages, so I started by visiting and digging into each one to understand how it works. I soon noticed some researchers testing **XSS** payloads. At first I thought that might be the way in, but none of the spots I tested produced output with weak sanitization, so I ruled that hypothesis out.
 
 Two details, however, caught my eye:
 
@@ -41,18 +41,18 @@ The first is the `https://leakyjar.intigriti.io/submit` endpoint, which lets us 
 
 ![The /submit endpoint for sending a URL to the admin](articles/images/leakyjar/03-submit.png)
 
-The second point — and the fundamental question in scenarios like this — is: **what can we actually do if we have a CSRF?** The application has several possible vectors, like sending messages on behalf of the user or saving values we control. Many of them would make more sense if we had an XSS, but in this case what interests us lives at `https://leakyjar.intigriti.io/vault`, which has two options:
+The second point, and the fundamental question in scenarios like this, is: **what can we actually do if we have a CSRF?** The application has several possible vectors, like sending messages on behalf of the user or saving values we control. Many of them would make more sense if we had an XSS, but in this case what interests us lives at `https://leakyjar.intigriti.io/vault`, which has two options:
 
 - **Share my recipe box**
 - **Shared with you**
 
-Testing **Share my recipe box**, we see it asks for a value: the *username* of the user we want to share our recipe box with. The request sent is a **POST** with `Content-Type` urlencoded — perfect for our attack. And the decisive factor: the **Shared with you** section shows exactly the recipe boxes that have been shared with us.
+Testing **Share my recipe box**, we see it asks for a value: the *username* of the user we want to share our recipe box with. The request sent is a **POST** with `Content-Type` urlencoded, perfect for our attack. And the decisive factor: the **Shared with you** section shows exactly the recipe boxes that have been shared with us.
 
 ![Share my recipe box and Shared with you options in /vault](articles/images/leakyjar/04-vault.png)
 
 ## The exploitation
 
-With all of this in mind, we can build the attack. The idea is to force the admin, via CSRF, to **share his recipe box with us** — and that's where the flag lives.
+With all of this in mind, we can build the attack. The idea is to force the admin, via CSRF, to **share his recipe box with us**, and that's where the flag lives.
 
 First, we share with our own user to capture the legitimate request:
 
@@ -75,7 +75,7 @@ Next, we grab that request through a proxy (Burp, Caido) and use it to craft the
 </html>
 ```
 
-After that, we just host the page — in my case, I hosted it on my own server.
+After that, we just host the page. In my case, I hosted it on my own server.
 
 Finally, we send the PoC to the admin through `/submit`. When we go back to `/vault`, we see that the admin has shared something with us. We click **view** and... done! We've got the flag.
 
@@ -85,6 +85,6 @@ Finally, we send the PoC to the admin through `/submit`. When we go back to `/va
 
 ## Conclusion
 
-The challenge exploited a classic but often overlooked combination: a session cookie with `SameSite=None`, `POST` requests in urlencoded form (with no anti-CSRF protection), and a sensitive feature — recipe box sharing. Pair that with an endpoint that guarantees an admin click, and we get a **CSRF** that forces the victim to share private data with us.
+The challenge exploited a classic but often overlooked combination: a session cookie with `SameSite=None`, `POST` requests in urlencoded form (with no anti-CSRF protection), and a sensitive feature, namely recipe box sharing. Pair that with an endpoint that guarantees an admin click, and we get a **CSRF** that forces the victim to share private data with us.
 
 That's it! Hope you enjoyed it!

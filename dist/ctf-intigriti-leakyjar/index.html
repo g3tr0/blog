@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+html{background:#f1ece3;color-scheme:light}
+html[data-theme="dark"]{background:#161616;color-scheme:dark}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeakyJar</title>
+<meta name="description" content="Gustavo Ribeiro · Research · Offensive Security">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/fonts/SpaceGrotesk_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/fonts/SpaceGrotesk_400Regular.ttf" as="font" type="font/ttf" crossorigin>
+<script>
+try {
+ if(localStorage.lang==='en')document.documentElement.lang='en';
+ if(localStorage.theme==='dark')document.documentElement.dataset.theme='dark';
+} catch {}
+</script>
+<link rel="stylesheet" href="/style.css?v=27">
+<script src="/motion.js?v=17"></script>
+<script src="/app.js?v=22" defer></script>
+</head>
+<body id="top">
+<header class="navigation"><nav class="routes" aria-label="Principal"><a class="press" href="/"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3Z"/></svg><span lang="pt-BR">Início</span><span lang="en">Home</span></a><a class="press" aria-current="true" href="/articles.html"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span lang="pt-BR">Artigos</span><span lang="en">Articles</span></a></nav><div class="preferences"><button class="press" id="language" aria-label="Switch to English"><span lang="pt-BR">PT</span><span lang="en">EN</span></button>
+<button class="press" id="theme" aria-label="Alternar tema">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8.6 8.6 0 0 1 9.4 4.5a8.6 8.6 0 1 0 10.1 10.1Z"/><path d="M17.5 3v5M15 5.5h5"/></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/></svg>
+</button>
+</div></header><script src="/nav.js?v=27"></script>
+
+    <main class="reader">
+      <nav class="toc" aria-labelledby="toc-label" hidden>
+        <div id="toc-label"><span lang="pt-BR">Índice</span><span lang="en">Contents</span></div>
+        <ul id="toc-links"></ul>
+      </nav>
+      <article class="coral">
+        <header class="lead"><img class="cover" width="1536" height="1024" src="/leakyjar.png" alt=""><div class="lead-copy"><span class="kicker">CTF Intigriti</span><h1>LeakyJar</h1><span class="meta"><time datetime="2026-06-30"><span lang="pt-BR">30 jun 2026</span><span lang="en">30 jun 2026</span></time><span>4 min</span></span></div></header>
+        <div class="prose" lang="pt-BR"><h2 id="pt-introdução">Introdução</h2>
+<p>Essa é a minha solução (write-up) do CTF <strong>Intigriti LeakyJar</strong>. Espero que gostem!</p>
+<p>Durante o dia, meu amigo <strong>MDR</strong> me avisou que havia um novo CTF na Intigriti. Bom, decidi me arriscar nessa aventura...</p>
+<h2 id="pt-o-site">O site</h2>
+<p>Somos apresentados ao site <strong>Leaky Jar</strong>, que a princípio se descreve como um site <em>"where bakers share their best cookie recipes, and argue about them in the reviews."</em>, ou seja, uma comunidade onde padeiros compartilham receitas de cookies e discutem sobre elas nas avaliações.</p>
+<p>O site tem várias opções e um painel de registro. Como todo bom usuário, me registrei.</p>
+<p><img src="/articles/images/leakyjar/01-home.png" width="2559" height="1367" alt="Tela inicial do Leaky Jar" /></p>
+<h2 id="pt-entendendo-a-aplicação">Entendendo a aplicação</h2>
+<p>O site tem várias páginas, então comecei visitando e me aprofundando em cada uma para entender o funcionamento. Logo percebi alguns pesquisadores testando payloads de <strong>XSS</strong>. A princípio achei que poderia ser esse o caminho, porém em nenhum dos pontos que testei havia uma saída (output) com sanitização deficiente, então descartei essa hipótese.</p>
+<p>Dois detalhes, no entanto, chamaram minha atenção:</p>
+<ol type="1">
+<li>As requisições <strong>POST</strong> eram enviadas com <code>Content-Type: application/x-www-form-urlencoded</code>, um forte indício de possibilidade de <strong>CSRF</strong>.</li>
+<li>O cookie de sessão era definido com <code>SameSite=None</code>.</li>
+</ol>
+<p>E o que isso significa? Que se um formulário de CSRF for disparado a partir de <strong>outro site</strong>, o navegador envia os cookies junto com a requisição. Ou seja, conseguimos fazer uma requisição para um endpoint da vítima usando os cookies dela.</p>
+<p><img src="/articles/images/leakyjar/02-requests-cookie.png" width="1003" height="792" alt="Análise das requisições e do cookie de sessão" /></p>
+<h2 id="pt-a-ideia">A ideia</h2>
+<p>Sabendo disso, temos também dois pontos importantes a destacar na aplicação.</p>
+<p>O primeiro é o endpoint <code>https://leakyjar.intigriti.io/submit</code>, que nos permite enviar uma URL para o <strong>admin (Master Baker)</strong>. Sabemos, então, que ele vai clicar no nosso link caso a gente o envie.</p>
+<p><img src="/articles/images/leakyjar/03-submit.png" width="2559" height="1087" alt="Endpoint /submit para enviar URL ao admin" /></p>
+<p>O segundo ponto, e a pergunta fundamental em cenários como esse, é: <strong>o que conseguimos fazer caso tenhamos um CSRF?</strong> A aplicação tem vários vetores possíveis, como enviar mensagens em nome do usuário ou salvar valores controlados por nós. Vários deles fariam mais sentido se tivéssemos um XSS, mas no caso em questão o que nos interessa está em <code>https://leakyjar.intigriti.io/vault</code>, que tem duas opções:</p>
+<ul>
+<li><strong>Share my recipe box</strong></li>
+<li><strong>Shared with you</strong></li>
+</ul>
+<p>Testando o <strong>Share my recipe box</strong>, vemos que ele pede um valor: o <em>username</em> do usuário com quem queremos compartilhar a nossa caixa de receitas. A requisição enviada é um <strong>POST</strong> com <code>Content-Type</code> urlencoded, perfeito para o nosso ataque. E o fator decisivo: a seção <strong>Shared with you</strong> mostra justamente as caixas de receita que foram compartilhadas conosco.</p>
+<p><img src="/articles/images/leakyjar/04-vault.png" width="2559" height="1368" alt="Opções Share my recipe box e Shared with you no /vault" /></p>
+<h2 id="pt-a-exploração">A exploração</h2>
+<p>Com tudo isso em mente, podemos montar o ataque. A ideia é forçar o admin, via CSRF, a <strong>compartilhar a caixa de receitas dele conosco</strong>, e é lá que a flag está.</p>
+<p>Primeiro, fazemos um compartilhamento com o nosso próprio usuário para capturar a requisição legítima:</p>
+<p><img src="/articles/images/leakyjar/05-share-self.png" width="1002" height="755" alt="Compartilhando a caixa com o próprio usuário" /></p>
+<p>Em seguida, pegamos essa requisição via proxy (Burp, Caido) e, a partir dela, criamos o payload de CSRF. A diferença é que, em vez de um username qualquer, colocamos o <strong>nosso próprio username</strong> (<code>g3tr0</code>) como destinatário. Assim, quando o admin disparar a requisição, é a caixa de receitas <em>dele</em> que será compartilhada <em>conosco</em>:</p>
+<pre class="html"><code>&lt;html&gt;
+  &lt;body&gt;
+    &lt;form action=&quot;https://leakyjar.intigriti.io/share&quot; method=&quot;POST&quot;&gt;
+      &lt;input type=&quot;hidden&quot; name=&quot;username&quot; value=&quot;g3tr0&quot; /&gt;
+      &lt;input type=&quot;submit&quot; value=&quot;Submit request&quot; /&gt;
+    &lt;/form&gt;
+    &lt;script&gt;
+      history.pushState(&#39;&#39;, &#39;&#39;, &#39;/&#39;);
+      document.forms[0].submit();
+    &lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p>Depois, basta hospedar a página. No meu caso, hospedei no meu próprio servidor.</p>
+<p>Por fim, enviamos a POC para o admin através do <code>/submit</code>. Ao voltarmos para o <code>/vault</code>, vemos que o admin compartilhou algo conosco. Clicamos em <strong>view</strong> e... pronto! Pegamos a flag.</p>
+<p><img src="/articles/images/leakyjar/06-shared-by-admin.png" width="1483" height="237" alt="Caixa do admin compartilhada conosco no /vault" /></p>
+<p><img src="/articles/images/leakyjar/07-flag.png" width="1517" height="576" alt="Flag capturada" /></p>
+<h2 id="pt-conclusão">Conclusão</h2>
+<p>O desafio explorava uma combinação clássica, mas muitas vezes esquecida: um cookie de sessão com <code>SameSite=None</code>, requisições <code>POST</code> em formato urlencoded (sem proteção anti-CSRF) e uma funcionalidade sensível, que é o compartilhamento da caixa de receitas. Juntando isso com um endpoint que entrega um clique do admin garantido, conseguimos um <strong>CSRF</strong> que força a vítima a compartilhar dados privados conosco.</p>
+<p>E é isso! Espero que tenham gostado!</p>
+</div><div class="prose" lang="en"><h2 id="en-introduction">Introduction</h2>
+<p>This is my write-up for the <strong>Intigriti LeakyJar</strong> CTF. Hope you enjoy it!</p>
+<p>Earlier that day, my friend <strong>MDR</strong> told me there was a new CTF on Intigriti. Well, I decided to take my chances on this adventure...</p>
+<h2 id="en-the-site">The site</h2>
+<p>We're greeted by the <strong>Leaky Jar</strong> site, which describes itself as a place <em>"where bakers share their best cookie recipes, and argue about them in the reviews."</em>, basically a community where bakers share cookie recipes and argue about them in the reviews.</p>
+<p>The site has plenty of options and a registration panel. Like any good user, I signed up.</p>
+<p><img src="/articles/images/leakyjar/01-home.png" width="2559" height="1367" alt="Leaky Jar landing page" /></p>
+<h2 id="en-understanding-the-application">Understanding the application</h2>
+<p>The site has several pages, so I started by visiting and digging into each one to understand how it works. I soon noticed some researchers testing <strong>XSS</strong> payloads. At first I thought that might be the way in, but none of the spots I tested produced output with weak sanitization, so I ruled that hypothesis out.</p>
+<p>Two details, however, caught my eye:</p>
+<ol type="1">
+<li><strong>POST</strong> requests were sent with <code>Content-Type: application/x-www-form-urlencoded</code>, a strong hint that <strong>CSRF</strong> might be possible.</li>
+<li>The session cookie was set with <code>SameSite=None</code>.</li>
+</ol>
+<p>So what does that mean? It means that if a CSRF form is triggered from <strong>another site</strong>, the browser sends the cookies along with the request. In other words, we can make a request to one of the victim's endpoints using their own cookies.</p>
+<p><img src="/articles/images/leakyjar/02-requests-cookie.png" width="1003" height="792" alt="Analyzing the requests and the session cookie" /></p>
+<h2 id="en-the-idea">The idea</h2>
+<p>Knowing this, there are also two important points to highlight in the application.</p>
+<p>The first is the <code>https://leakyjar.intigriti.io/submit</code> endpoint, which lets us send a URL to the <strong>admin (Master Baker)</strong>. So we know he'll click our link if we send it.</p>
+<p><img src="/articles/images/leakyjar/03-submit.png" width="2559" height="1087" alt="The /submit endpoint for sending a URL to the admin" /></p>
+<p>The second point, and the fundamental question in scenarios like this, is: <strong>what can we actually do if we have a CSRF?</strong> The application has several possible vectors, like sending messages on behalf of the user or saving values we control. Many of them would make more sense if we had an XSS, but in this case what interests us lives at <code>https://leakyjar.intigriti.io/vault</code>, which has two options:</p>
+<ul>
+<li><strong>Share my recipe box</strong></li>
+<li><strong>Shared with you</strong></li>
+</ul>
+<p>Testing <strong>Share my recipe box</strong>, we see it asks for a value: the <em>username</em> of the user we want to share our recipe box with. The request sent is a <strong>POST</strong> with <code>Content-Type</code> urlencoded, perfect for our attack. And the decisive factor: the <strong>Shared with you</strong> section shows exactly the recipe boxes that have been shared with us.</p>
+<p><img src="/articles/images/leakyjar/04-vault.png" width="2559" height="1368" alt="Share my recipe box and Shared with you options in /vault" /></p>
+<h2 id="en-the-exploitation">The exploitation</h2>
+<p>With all of this in mind, we can build the attack. The idea is to force the admin, via CSRF, to <strong>share his recipe box with us</strong>, and that's where the flag lives.</p>
+<p>First, we share with our own user to capture the legitimate request:</p>
+<p><img src="/articles/images/leakyjar/05-share-self.png" width="1002" height="755" alt="Sharing the box with our own user" /></p>
+<p>Next, we grab that request through a proxy (Burp, Caido) and use it to craft the CSRF payload. The difference is that, instead of our own username, we set <strong>our user as the recipient</strong> so the admin shares his box with us:</p>
+<pre class="html"><code>&lt;html&gt;
+  &lt;body&gt;
+    &lt;form action=&quot;https://leakyjar.intigriti.io/share&quot; method=&quot;POST&quot;&gt;
+      &lt;input type=&quot;hidden&quot; name=&quot;username&quot; value=&quot;g3tr0&quot; /&gt;
+      &lt;input type=&quot;submit&quot; value=&quot;Submit request&quot; /&gt;
+    &lt;/form&gt;
+    &lt;script&gt;
+      history.pushState(&#39;&#39;, &#39;&#39;, &#39;/&#39;);
+      document.forms[0].submit();
+    &lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p>After that, we just host the page. In my case, I hosted it on my own server.</p>
+<p>Finally, we send the PoC to the admin through <code>/submit</code>. When we go back to <code>/vault</code>, we see that the admin has shared something with us. We click <strong>view</strong> and... done! We've got the flag.</p>
+<p><img src="/articles/images/leakyjar/06-shared-by-admin.png" width="1483" height="237" alt="The admin&#39;s box shared with us in /vault" /></p>
+<p><img src="/articles/images/leakyjar/07-flag.png" width="1517" height="576" alt="Flag captured" /></p>
+<h2 id="en-conclusion">Conclusion</h2>
+<p>The challenge exploited a classic but often overlooked combination: a session cookie with <code>SameSite=None</code>, <code>POST</code> requests in urlencoded form (with no anti-CSRF protection), and a sensitive feature, namely recipe box sharing. Pair that with an endpoint that guarantees an admin click, and we get a <strong>CSRF</strong> that forces the victim to share private data with us.</p>
+<p>That's it! Hope you enjoyed it!</p>
+</div>
+      </article>
+      <div class="article-actions"><a class="press back-top" href="#top"><span lang="pt-BR">Voltar ao topo</span><span lang="en">Back to top</span></a></div>
+    <dialog><button class="press" id="close" aria-label="Fechar / Close">×</button><img alt=""></dialog>
+    </main>
+
+</body>
+</html>
